@@ -1,0 +1,18 @@
+.build/
+.build-*/
+.swiftpm/
+dist/
+*.app/
+.DS_Store
+test-assets/generated/
+/test-assets/*
+!/test-assets/README.md
+screenshots/
+
+__pycache__/
+*.pyc
+
+# User/local RAW test files (not part of the app)
+*.ARW
+*.xmp
+*.dop
