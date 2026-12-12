@@ -33,6 +33,8 @@ struct CullItem: Identifiable, Equatable {
     let pixelHeight: Int
     var verdict: CullVerdict
     var focus: CGPoint?
+    var focusFrame: CGSize?
+    var focusSource: FocusSource?
 
     var id: String { url.path }
     var folder: String { url.deletingLastPathComponent().lastPathComponent }
@@ -117,7 +119,9 @@ final class CullingModel: ObservableObject {
                     var rows: [(CullItem, CullRecord)] = []
                     for file in urls {
                         let meta = Self.metadata(for: file)
-                        let item = CullItem(
+                        let orientation = FocusDetector.orientation(for: file)
+                        let detected = FocusDetector.cameraFocus(for: file, orientation: orientation)
+                        var item = CullItem(
                             url: file,
                             filename: file.lastPathComponent,
                             isRAW: PhotoDocument.isRawExtension(file.pathExtension),
@@ -126,6 +130,9 @@ final class CullingModel: ObservableObject {
                             verdict: .unmarked,
                             focus: nil
                         )
+                        item.focus = detected?.point
+                        item.focusFrame = detected?.frameSize
+                        item.focusSource = detected?.source
                         rows.append((item, CullRecord()))
                     }
                     return .success(rows)
@@ -144,9 +151,6 @@ final class CullingModel: ObservableObject {
                     var item = row.0
                     let record = store.record(for: item.id)
                     item.verdict = record.verdict
-                    if let x = record.focusX, let y = record.focusY {
-                        item.focus = CGPoint(x: x, y: y)
-                    }
                     return item
                 }
                 self.filter = .all
@@ -234,13 +238,11 @@ final class CullingModel: ObservableObject {
         setVerdict(item.verdict == .pass ? .fail : .pass)
     }
 
-    func setFocus(_ normalized: CGPoint?) {
-        guard let selectedID, let index = items.firstIndex(where: { $0.id == selectedID }) else { return }
-        let clamped: CGPoint? = normalized.map {
-            CGPoint(x: min(max($0.x, 0.01), 0.99), y: min(max($0.y, 0.01), 0.99))
-        }
-        items[index].focus = clamped
-        store.setFocus(clamped, for: selectedID)
+    func applyAutoFocus(_ detection: FocusDetection, for id: String) {
+        guard let index = items.firstIndex(where: { $0.id == id }) else { return }
+        items[index].focus = detection.point
+        items[index].focusFrame = detection.frameSize
+        items[index].focusSource = detection.source
     }
 
     func loadPreview() {
@@ -248,10 +250,23 @@ final class CullingModel: ObservableObject {
         previewImage = nil
         guard let item = selectedItem else { return }
         isLoadingPreview = true
+        let needsAutoFocus = item.focus == nil
         previewTask = Task { [weak self] in
-            let image = await Self.loadImage(url: item.url, maxPixel: 1800)
+            let result = await Task.detached(priority: .userInitiated) {
+                let image = await Self.loadImage(url: item.url, maxPixel: 1800)
+                let detected: FocusDetection?
+                if needsAutoFocus, let image {
+                    detected = FocusDetector.subjectFocus(in: image)
+                } else {
+                    detected = nil
+                }
+                return (image, detected)
+            }.value
             guard !Task.isCancelled, let self, self.selectedID == item.id else { return }
-            self.previewImage = image
+            self.previewImage = result.0
+            if needsAutoFocus {
+                self.applyAutoFocus(result.1 ?? FocusDetector.centerFocus(), for: item.id)
+            }
             self.isLoadingPreview = false
         }
     }

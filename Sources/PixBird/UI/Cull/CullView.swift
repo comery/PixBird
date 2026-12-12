@@ -107,8 +107,8 @@ struct CullView: View {
                 CullPreview(
                     image: image,
                     focus: model.selectedItem?.focus,
-                    isZoomed: isFocusZoomed,
-                    onFocus: { model.setFocus($0) }
+                    focusFrame: model.selectedItem?.focusFrame,
+                    isZoomed: isFocusZoomed
                 )
             } else if model.isLoadingPreview {
                 VStack(spacing: 10) {
@@ -316,8 +316,8 @@ struct CullView: View {
 private struct CullPreview: View {
     let image: CGImage
     let focus: CGPoint?
+    let focusFrame: CGSize?
     let isZoomed: Bool
-    let onFocus: (CGPoint) -> Void
 
     var body: some View {
         GeometryReader { geo in
@@ -341,34 +341,18 @@ private struct CullPreview: View {
                     .frame(width: display.width, height: display.height)
                     .position(x: origin.x + display.width / 2, y: origin.y + display.height / 2)
                 if let focus {
-                    CullFocusBox()
-                        .position(x: origin.x + display.width * focus.x,
-                                  y: origin.y + display.height * focus.y)
-                        .allowsHitTesting(false)
-                }
-                if focus == nil {
-                    Text(L.t("cull.focusHint"))
-                        .font(.system(size: 10.5, weight: .medium))
-                        .foregroundStyle(Color.white.opacity(0.82))
-                        .padding(.horizontal, 10)
-                        .frame(height: 28)
-                        .background(Color.black.opacity(0.48), in: Capsule())
-                        .position(x: geo.size.width / 2, y: 44)
-                        .allowsHitTesting(false)
+                    let frame = focusFrame ?? CGSize(width: 0.08, height: 0.08)
+                    CullFocusBox(
+                        width: max(28, display.width * frame.width),
+                        height: max(20, display.height * frame.height)
+                    )
+                    .position(x: origin.x + display.width * focus.x,
+                              y: origin.y + display.height * focus.y)
+                    .allowsHitTesting(false)
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height)
             .clipped()
-            .contentShape(Rectangle())
-            .gesture(
-                SpatialTapGesture().onEnded { value in
-                    let nx = (value.location.x - origin.x) / display.width
-                    let ny = (value.location.y - origin.y) / display.height
-                    guard nx >= 0, nx <= 1, ny >= 0, ny <= 1 else { return }
-                    onFocus(CGPoint(x: nx, y: ny))
-                }
-            )
-            .onHover { inside in (inside ? NSCursor.crosshair : NSCursor.arrow).set() }
         }
     }
 
@@ -384,14 +368,17 @@ private struct CullPreview: View {
 }
 
 private struct CullFocusBox: View {
+    let width: CGFloat
+    let height: CGFloat
+
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 2, style: .continuous)
                 .strokeBorder(Theme.accent, lineWidth: 1.5)
-                .frame(width: 64, height: 48)
-                .background(Color.black.opacity(0.06))
-            Rectangle().fill(Theme.accent).frame(width: 1, height: 10)
-            Rectangle().fill(Theme.accent).frame(width: 10, height: 1)
+                .frame(width: width, height: height)
+                .background(Color.black.opacity(0.05))
+            Rectangle().fill(Theme.accent).frame(width: 1, height: min(10, height / 2))
+            Rectangle().fill(Theme.accent).frame(width: min(10, width / 2), height: 1)
         }
         .shadow(color: .black.opacity(0.5), radius: 2)
     }
@@ -553,18 +540,17 @@ private struct CullInspector: View {
 
             VStack(alignment: .leading, spacing: 7) {
                 sectionLabel(L.t("cull.focus.title"))
-                if let focus = model.selectedItem?.focus {
+                if let item = model.selectedItem, let focus = item.focus {
                     Text(String(format: "x %.0f%%   y %.0f%%", focus.x * 100, focus.y * 100))
                         .font(.pbMonoSmall)
                         .foregroundStyle(Theme.textSecondary)
-                    HStack(spacing: 8) {
-                        PBButton(L.t("cull.focus.jump"), systemImage: "scope", kind: .secondary) {
-                            isFocusZoomed = true
-                        }
-                        PBButton(L.t("cull.focus.clear"), systemImage: "xmark.circle", kind: .quiet) {
-                            model.setFocus(nil)
-                            isFocusZoomed = false
-                        }
+                    if let source = item.focusSource {
+                        Text(L.t(source.labelKey))
+                            .font(.system(size: 9.5))
+                            .foregroundStyle(Theme.textTertiary)
+                    }
+                    PBButton(L.t("cull.focus.jump"), systemImage: "scope", kind: .secondary) {
+                        isFocusZoomed = true
                     }
                 } else {
                     Text(L.t("cull.focus.empty"))
