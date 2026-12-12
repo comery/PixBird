@@ -119,6 +119,7 @@ cleanup_all() {
   command -v restore_window_restoration >/dev/null 2>&1 && restore_window_restoration || true
   command -v restore_language_preference >/dev/null 2>&1 && restore_language_preference || true
   command -v restore_state_frame_preference >/dev/null 2>&1 && restore_state_frame_preference || true
+  command -v restore_view_mode_preference >/dev/null 2>&1 && restore_view_mode_preference || true
   command -v restore_window_restoration >/dev/null 2>&1 && restore_window_restoration || true
   [[ -n "${STATE_ROOT:-}" ]] && rm -rf "$STATE_ROOT" 2>/dev/null || true
   [[ -n "${BATCH_SRC:-}" ]] && rm -rf "$BATCH_SRC" 2>/dev/null || true
@@ -224,7 +225,7 @@ launch_capture() {
   stop_current_app
 
   local log="$LOGS/$label.log"
-  local -a command=(env "PIXBIRD_STATE_DIR=$state_dir")
+  local -a command=(env "PIXBIRD_STATE_DIR=$state_dir" "PIXBIRD_QA_WINDOW_SIZE=${PIXBIRD_QA_WINDOW_SIZE:-1340x860}")
   [[ -n "$qa" && "$qa" != "-" ]] && command+=("PIXBIRD_UI_QA=$qa")
   [[ -n "$language" && "$language" != "-" ]] && command+=("PIXBIRD_LANGUAGE=$language")
   command+=("$APP/Contents/MacOS/PixBird")
@@ -284,7 +285,7 @@ launch_settings_capture() {
   local label="$1" output="$2" state_dir="$3" language="$4"
   stop_current_app
   local log="$LOGS/$label.log"
-  local -a command=(env "PIXBIRD_STATE_DIR=$state_dir" "PIXBIRD_UI_QA=settings")
+  local -a command=(env "PIXBIRD_STATE_DIR=$state_dir" "PIXBIRD_UI_QA=settings" "PIXBIRD_QA_WINDOW_SIZE=${PIXBIRD_QA_WINDOW_SIZE:-1340x860}")
   [[ -n "$language" && "$language" != "-" ]] && command+=("PIXBIRD_LANGUAGE=$language")
   command+=("$APP/Contents/MacOS/PixBird")
   "${command[@]}" >"$log" 2>&1 &
@@ -320,6 +321,7 @@ launch_settings_capture() {
 # and restore the user's original preferences on exit.
 STATE_FRAME_KEY="NSWindow Frame main"
 APP_FRAME_KEY="PixBird.mainWindowFrame"
+VIEW_MODE_KEY="PixBird.libraryViewMode"
 STATE_FRAME_DEFAULT="70 63 1340 860 0 0 1512 948"
 STATE_FRAME_MIN="70 63 1040 708 0 0 1512 948"
 STATE_FRAME_ORIGINAL=""
@@ -327,6 +329,24 @@ STATE_FRAME_EXISTED=0
 STATE_FRAME_TOUCHED=0
 APP_FRAME_ORIGINAL=""
 APP_FRAME_EXISTED=0
+
+capture_view_mode_preference() {
+  VIEW_MODE_ORIGINAL="$(/usr/bin/defaults read "$PIXBIRD_PREFS_DOMAIN" "$VIEW_MODE_KEY" 2>/dev/null || true)"
+  VIEW_MODE_EXISTED=0
+  [[ -n "$VIEW_MODE_ORIGINAL" ]] && VIEW_MODE_EXISTED=1
+  /usr/bin/defaults write "$PIXBIRD_PREFS_DOMAIN" "$VIEW_MODE_KEY" -string "icons" >/dev/null 2>&1 || true
+  VIEW_MODE_TOUCHED=1
+}
+
+restore_view_mode_preference() {
+  [[ "${VIEW_MODE_TOUCHED:-0}" -eq 1 ]] || return 0
+  if [[ "${VIEW_MODE_EXISTED:-0}" -eq 1 ]]; then
+    /usr/bin/defaults write "$PIXBIRD_PREFS_DOMAIN" "$VIEW_MODE_KEY" -string "$VIEW_MODE_ORIGINAL" >/dev/null 2>&1 || true
+  else
+    /usr/bin/defaults delete "$PIXBIRD_PREFS_DOMAIN" "$VIEW_MODE_KEY" >/dev/null 2>&1 || true
+  fi
+  VIEW_MODE_TOUCHED=0
+}
 
 capture_state_frame_preference() {
   STATE_FRAME_ORIGINAL="$(/usr/bin/defaults read "$PIXBIRD_PREFS_DOMAIN" "$STATE_FRAME_KEY" 2>/dev/null || true)"
@@ -358,6 +378,7 @@ restore_state_frame_preference() {
 }
 
 use_default_window_frame() {
+  capture_view_mode_preference
   capture_state_frame_preference
   /usr/bin/defaults write "$PIXBIRD_PREFS_DOMAIN" "$STATE_FRAME_KEY" -string \
     "$STATE_FRAME_DEFAULT" >/dev/null 2>&1 || true
@@ -454,7 +475,7 @@ launch_runtime_language_switch() {
   local log="$LOGS/runtime-language-switch.log"
   capture_language_preference
   LANGUAGE_PREF_TOUCHED=1
-  env "PIXBIRD_STATE_DIR=$state_dir" "PIXBIRD_LANGUAGE=en" \
+  env "PIXBIRD_STATE_DIR=$state_dir" "PIXBIRD_LANGUAGE=en" "PIXBIRD_QA_WINDOW_SIZE=${PIXBIRD_QA_WINDOW_SIZE:-1340x860}" \
     "PIXBIRD_UI_QA=lang:zh-Hans" "$APP/Contents/MacOS/PixBird" >"$log" 2>&1 &
   CURRENT_PID=$!
   disown "$CURRENT_PID" 2>/dev/null || true
@@ -488,7 +509,7 @@ populate_recents_state() {
   local photo
   for photo in highiso.jpg daylight.jpg; do
     stop_current_app
-    env "PIXBIRD_STATE_DIR=$RECENTS_STATE" "PIXBIRD_LANGUAGE=en" \
+    env "PIXBIRD_STATE_DIR=$RECENTS_STATE" "PIXBIRD_LANGUAGE=en" "PIXBIRD_QA_WINDOW_SIZE=${PIXBIRD_QA_WINDOW_SIZE:-1340x860}" \
       "$APP/Contents/MacOS/PixBird" "$ASSETS_DIR/$photo" \
       >"$LOGS/recents-populate-${photo%.jpg}.log" 2>&1 &
     CURRENT_PID=$!

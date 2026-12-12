@@ -51,6 +51,13 @@ PixBird is a native macOS photo editor focused on two things: **cleaning up nois
 - Open Photos… (⇧⌘O) with a multi-selection, or drop files anywhere on the window: **one file → editor, several → batch queue**.
 - The index and thumbnails persist on this Mac (see "Where the library is stored"), so the grid is there after a relaunch.
 
+### Culling (before batch)
+- Open the culling desk from the library's "Cull…" button or overflow menu, then import a folder (first level; JPEG/HEIC/TIFF/PNG and common RAW formats).
+- Large preview plus a filmstrip; use ← / → or Space to browse.
+- Click a photo to place a camera-like focus box; **F** jumps to it (2.5× centred), **Esc** fits the frame again.
+- **P** marks Pass, **X** marks Fail, **U** clears; filter by All / Pass / Fail.
+- Marks and focus boxes are stored per file path on this Mac; "Send Pass to Batch" queues only the passing photos.
+
 ### Batch processing
 - Reach it with ⌘B or the Batch Process button: add photos with Add Photos…, by dropping them on the window, or by launching the app with several file paths.
 - One shared setting applies to the whole batch: preset, output format (JPEG/PNG/TIFF/HEIF), quality, destination folder, filename suffix and whether to overwrite existing files.

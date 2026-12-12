@@ -8,6 +8,7 @@ struct LibraryHeader: View {
     @Binding var viewMode: LibraryViewMode
     var onOpenPhoto: () -> Void
     var onOpenPhotos: () -> Void
+    var onCull: () -> Void
     var onBatch: () -> Void
     var onClearLibrary: () -> Void
 
@@ -82,6 +83,15 @@ struct LibraryHeader: View {
             }
 
             PBButton(
+                L.t("library.cull"),
+                systemImage: "rectangle.stack",
+                kind: .secondary,
+                tooltip: L.t("library.cull.tooltip")
+            ) {
+                onCull()
+            }
+
+            PBButton(
                 L.t("library.batch"),
                 systemImage: "square.stack.3d.up",
                 kind: .primary,
@@ -95,6 +105,7 @@ struct LibraryHeader: View {
     private var overflowMenu: some View {
         LibraryMenuButton(
             onOpenPhoto: onOpenPhoto,
+            onCull: onCull,
             onClearLibrary: onClearLibrary,
             isClearEnabled: photoCount > 0
         )
@@ -106,6 +117,7 @@ struct LibraryHeader: View {
 /// Ellipsis menu styled like the rest of the chrome (the stock menu button is too heavy here).
 private struct LibraryMenuButton: View {
     var onOpenPhoto: () -> Void
+    var onCull: () -> Void
     var onClearLibrary: () -> Void
     var isClearEnabled: Bool
     @State private var isHovering = false
@@ -116,6 +128,12 @@ private struct LibraryMenuButton: View {
                 onOpenPhoto()
             } label: {
                 Label(L.t("library.openPhoto"), systemImage: "photo")
+            }
+
+            Button {
+                onCull()
+            } label: {
+                Label(L.t("library.cull"), systemImage: "rectangle.stack")
             }
 
             Divider()

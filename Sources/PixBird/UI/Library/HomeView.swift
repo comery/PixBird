@@ -29,6 +29,7 @@ struct HomeView: View {
                 viewMode: viewModeBinding,
                 onOpenPhoto: { state.presentOpenPanel() },
                 onOpenPhotos: { state.presentOpenPhotosPanel() },
+                onCull: { state.openCull() },
                 onBatch: { state.openBatch() },
                 onClearLibrary: { showClearConfirmation = true }
             )

@@ -15,6 +15,8 @@ struct ContentView: View {
                 HomeView()
             case .batch:
                 BatchView(model: state.batch)
+            case .cull:
+                CullView(model: state.cull)
             case .editor:
                 editor
             }
@@ -74,6 +76,13 @@ struct ContentView: View {
         }
         if raw == "home" {
             state.showHome()
+            return
+        }
+        if raw == "cull" || raw.hasPrefix("cull:") {
+            state.openCull()
+            if let folder = environment["PIXBIRD_QA_FOLDER"], !folder.isEmpty {
+                state.cull.importFolder(URL(fileURLWithPath: folder, isDirectory: true))
+            }
             return
         }
         if raw == "settings" {

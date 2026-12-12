@@ -9,6 +9,7 @@ enum AppRoute: Equatable {
     case home
     case editor
     case batch
+    case cull
 }
 
 /// Single source of truth for the whole app: the open photo, its adjustments, the rendered
@@ -64,6 +65,7 @@ final class AppState: ObservableObject {
     let recentStore = RecentStore()
     @Published private(set) var recentGroups: [RecentGroup] = []
     private(set) lazy var batch = BatchModel(engine: engine, recentStore: recentStore)
+    private(set) lazy var cull = CullingModel()
 
     // MARK: Internals
     let engine = ProcessingEngine()
@@ -140,6 +142,13 @@ final class AppState: ObservableObject {
             return
         }
         route = .editor
+    }
+
+    /// Opens the culling desk (select pass/fail before batch processing).
+    func openCull() {
+        loadTask?.cancel()
+        isLoading = false
+        route = .cull
     }
 
     /// Opens the batch screen, optionally queueing files first.
